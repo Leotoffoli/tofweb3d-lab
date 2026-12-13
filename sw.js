@@ -2,7 +2,7 @@
 const DB_NAME = "tofweb3d_vault_session_v2";
 const STORE = "auth";
 const SESSION_KEY = "active_cc5fe3ad79b9";
-const BUILD_REV = "e7a4fb919c86";
+const BUILD_REV = "707d71b69a9c";
 
 let memKey = null;
 let memManifest = null;
