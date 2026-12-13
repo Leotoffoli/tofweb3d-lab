@@ -2,6 +2,7 @@
 const DB_NAME = "tofweb3d_vault_session_v2";
 const STORE = "auth";
 const SESSION_KEY = "active_cc5fe3ad79b9";
+const BUILD_REV = "e7a4fb919c86";
 
 let memKey = null;
 let memManifest = null;
@@ -52,6 +53,29 @@ async function restoreFromIDB() {
       false,
       ["decrypt"]
     );
+    if (rec.rev !== BUILD_REV) {
+      const scopeUrl = new URL(self.registration.scope);
+      const manResp = await fetch(new URL("vault/manifest.enc", scopeUrl).toString(), { cache: "no-store" });
+      if (!manResp.ok) return false;
+      const manBuf = new Uint8Array(await manResp.arrayBuffer());
+      const manPlain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: manBuf.slice(0, 12) },
+        memKey,
+        manBuf.slice(12)
+      );
+      memManifest = JSON.parse(new TextDecoder().decode(manPlain));
+      smallPlainCache.clear();
+      try {
+        const db2 = await openDB();
+        await new Promise((res) => {
+          const tx2 = db2.transaction(STORE, "readwrite");
+          tx2.objectStore(STORE).put({ rawKey: rec.rawKey, manifest: memManifest, rev: BUILD_REV, ts: Date.now() }, SESSION_KEY);
+          tx2.oncomplete = () => { db2.close(); res(); };
+          tx2.onerror = () => { db2.close(); res(); };
+        });
+      } catch (_) {}
+      return true;
+    }
     memManifest = rec.manifest;
     return true;
   } catch (_) {
