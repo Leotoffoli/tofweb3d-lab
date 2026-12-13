@@ -129,8 +129,9 @@
 
 <script>
 (function () {
-  const DB_NAME = "tofweb3d_vault_session_v1";
+  const DB_NAME = "tofweb3d_vault_session_v2";
   const STORE = "auth";
+  const SESSION_KEY = "active_cc5fe3ad79b9";
   const msgEl = document.getElementById("msg");
   const btnEl = document.getElementById("btn-go");
   const pwdEl = document.getElementById("pwd");
@@ -166,7 +167,7 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       const st = tx.objectStore(STORE);
-      st.put({ rawKey: rawKeyBuf, manifest: manifestObj, ts: Date.now() }, "active");
+      st.put({ rawKey: rawKeyBuf, manifest: manifestObj, ts: Date.now() }, SESSION_KEY);
       tx.oncomplete = () => { db.close(); resolve(); };
       tx.onerror = () => { db.close(); reject(tx.error); };
     });

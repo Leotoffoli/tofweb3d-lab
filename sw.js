@@ -1,6 +1,7 @@
 /* TOFWeb3D Cross-Origin Isolation & In-Memory AES-256-GCM Virtual Asset Service Worker */
-const DB_NAME = "tofweb3d_vault_session_v1";
+const DB_NAME = "tofweb3d_vault_session_v2";
 const STORE = "auth";
+const SESSION_KEY = "active_cc5fe3ad79b9";
 
 let memKey = null;
 let memManifest = null;
@@ -39,7 +40,7 @@ async function restoreFromIDB() {
     const db = await openDB();
     const rec = await new Promise((resolve) => {
       const tx = db.transaction(STORE, "readonly");
-      const r = tx.objectStore(STORE).get("active");
+      const r = tx.objectStore(STORE).get(SESSION_KEY);
       r.onsuccess = () => { db.close(); resolve(r.result || null); };
       r.onerror = () => { db.close(); resolve(null); };
     });
@@ -122,9 +123,9 @@ async function serveEncryptedEntry(relPath, entry, scopeUrl) {
   }
 
   const encUrl = new URL("vault/" + entry.enc, scopeUrl).toString();
-  const netResp = await fetch(encUrl, { cache: "force-cache" });
+  const netResp = await fetch(encUrl, { cache: "no-store" });
   if (!netResp.ok) {
-    return new Response("Missing encrypted asset", { status: 404, headers: COI_HEADERS });
+    throw new Error("Missing encrypted asset: " + netResp.status);
   }
   const encBytes = new Uint8Array(await netResp.arrayBuffer());
   const iv = encBytes.slice(0, 12);
@@ -193,6 +194,10 @@ self.addEventListener("fetch", (event) => {
           return await serveEncryptedEntry(relPath, memManifest[relPath], scopeUrl);
         } catch (_) {
           await wipeAuth();
+          if (relPath === "index.html") {
+            const gateResp = await fetch(new URL("index.html", scopeUrl).toString(), { cache: "no-store" });
+            return withCOI(gateResp);
+          }
         }
       }
 
