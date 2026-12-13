@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<title>TOFWeb3D — Acesso Restrito</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111318'/%3E%3Cpath d='M7 10h18v4h-7v10h-4V14H7z' fill='%23d4af6a'/%3E%3C/svg%3E" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #1e2433 0%, #0d1017 70%);
+    color: #f3f4f6;
+  }
+  .card {
+    width: 100%;
+    max-width: 390px;
+    background: rgba(22, 26, 35, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 18px;
+    padding: 28px 26px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(14px);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(212, 175, 106, 0.14);
+    border: 1px solid rgba(212, 175, 106, 0.35);
+    color: #e6c687;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+  p.sub {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #9ca3af;
+    margin-bottom: 22px;
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #d1d5db;
+    margin-bottom: 7px;
+  }
+  input[type="password"] {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(10, 12, 18, 0.85);
+    color: #ffffff;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  input[type="password"]:focus {
+    border-color: #d4af6a;
+  }
+  button {
+    width: 100%;
+    margin-top: 14px;
+    padding: 12.5px 16px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #d4af6a 0%, #b78e46 100%);
+    color: #111318;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+  .msg {
+    min-height: 20px;
+    margin-top: 12px;
+    font-size: 12.8px;
+    color: #f87171;
+    text-align: center;
+  }
+  .msg.info { color: #93c5fd; }
+  .foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 11.5px;
+    color: #6b7280;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="badge">🔒 AES-256-GCM · WebGPU Studio</div>
+  <h1>TOFWeb3D</h1>
+  <p class="sub">Pacote estático criptografado para avaliação restrita entre coautores. Informe a senha de acesso para descriptografar o ambiente 3D localmente no navegador.</p>
+  <form id="auth-form" autocomplete="off">
+    <label for="pwd">Senha de acesso</label>
+    <input id="pwd" name="password" type="password" placeholder="Digite a senha…" required autofocus />
+    <button id="btn-go" type="submit">Desbloquear Aplicativo</button>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </form>
+  <div class="foot" id="coi-status">Inicializando isolamento seguro WebGPU…</div>
+</main>
+
+<script>
+(function () {
+  const DB_NAME = "tofweb3d_vault_session_v1";
+  const STORE = "auth";
+  const msgEl = document.getElementById("msg");
+  const btnEl = document.getElementById("btn-go");
+  const pwdEl = document.getElementById("pwd");
+  const footEl = document.getElementById("coi-status");
+
+  function setMsg(text, isInfo) {
+    msgEl.textContent = text;
+    msgEl.className = isInfo ? "msg info" : "msg";
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE)) {
+          req.result.createObjectStore(STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveSession(rawKeyBuf, manifestObj) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const st = tx.objectStore(STORE);
+      st.put({ rawKey: rawKeyBuf, manifest: manifestObj, ts: Date.now() }, "active");
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  async function clearSession() {
+    try {
+      const db = await openDB();
+      await new Promise((res) => {
+        const tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = () => { db.close(); res(); };
+        tx.onerror = () => { db.close(); res(); };
+      });
+    } catch (_) {}
+  }
+
+  async function tellSW(payload) {
+    const reg = await navigator.serviceWorker.ready;
+    const sw = navigator.serviceWorker.controller || reg.active;
+    if (!sw) return false;
+    return new Promise((resolve) => {
+      const ch = new MessageChannel();
+      const timer = setTimeout(() => resolve(false), 3000);
+      ch.port1.onmessage = (e) => {
+        clearTimeout(timer);
+        resolve(Boolean(e.data && e.data.ok));
+      };
+      sw.postMessage(payload, [ch.port2]);
+    });
+  }
+
+  async function bootSW() {
+    if (!("serviceWorker" in navigator)) {
+      footEl.textContent = "Erro: Service Worker indisponível neste navegador.";
+      btnEl.disabled = true;
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("lock") === "1") {
+      await clearSession();
+      try { await tellSW({ type: "LOCK" }); } catch (_) {}
+      params.delete("lock");
+      const qs = params.toString();
+      history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : ""));
+    }
+
+    let reloading = false;
+    if (!navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!reloading) {
+          reloading = true;
+          window.location.reload();
+        }
+      });
+    }
+
+    await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    await navigator.serviceWorker.ready;
+
+    if (!navigator.serviceWorker.controller) {
+      footEl.textContent = "Ativando cabeçalhos WebGPU (COOP/COEP)…";
+      setTimeout(() => {
+        if (!reloading) {
+          reloading = true;
+          window.location.reload();
+        }
+      }, 350);
+      return;
+    }
+    footEl.textContent = window.crossOriginIsolated
+      ? "Isolamento WebGPU ativo (COOP/COEP verificado)"
+      : "Controlador seguro pronto (COOP/COEP será ativado ao entrar)";
+  }
+
+  bootSW().catch((err) => {
+    footEl.textContent = "Aviso SW: " + (err && err.message ? err.message : String(err));
+  });
+
+  document.getElementById("auth-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const pwd = pwdEl.value;
+    if (!pwd) return;
+    btnEl.disabled = true;
+    setMsg("Verificando chave criptográfica…", true);
+
+    try {
+      const metaResp = await fetch("./vault/meta.json", { cache: "no-store" });
+      if (!metaResp.ok) throw new Error("Falha ao carregar parâmetros do cofre.");
+      const meta = await metaResp.json();
+      const salt = b64ToBytes(meta.salt_b64);
+
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(pwd),
+        "PBKDF2",
+        false,
+        ["deriveBits", "deriveKey"]
+      );
+      const rawBits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt, iterations: meta.iter, hash: "SHA-256" },
+        baseKey,
+        256
+      );
+      const aesKey = await crypto.subtle.importKey(
+        "raw",
+        rawBits,
+        { name: "AES-GCM" },
+        false,
+        ["decrypt"]
+      );
+
+      const verResp = await fetch("./vault/verify.bin", { cache: "no-store" });
+      const verBuf = new Uint8Array(await verResp.arrayBuffer());
+      let canaryPlain;
+      try {
+        canaryPlain = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: verBuf.slice(0, 12) },
+          aesKey,
+          verBuf.slice(12)
+        );
+      } catch (_) {
+        setMsg("Senha incorreta.");
+        btnEl.disabled = false;
+        pwdEl.select();
+        return;
+      }
+
+      const magic = new TextDecoder().decode(canaryPlain);
+      if (magic !== "TOFWEB3D_AUTH_OK_V1") {
+        setMsg("Senha incorreta.");
+        btnEl.disabled = false;
+        return;
+      }
+
+      setMsg("Descriptografando manifesto 3D…", true);
+      const manResp = await fetch("./vault/manifest.enc", { cache: "no-store" });
+      const manBuf = new Uint8Array(await manResp.arrayBuffer());
+      const manPlain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: manBuf.slice(0, 12) },
+        aesKey,
+        manBuf.slice(12)
+      );
+      const manifest = JSON.parse(new TextDecoder().decode(manPlain));
+
+      await saveSession(rawBits, manifest);
+      await tellSW({ type: "UNLOCK", rawKey: rawBits, manifest });
+
+      setMsg("Acesso liberado! Carregando TOFWeb3D…", true);
+      window.location.reload();
+    } catch (err) {
+      setMsg("Erro: " + (err && err.message ? err.message : String(err)));
+      btnEl.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

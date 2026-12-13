@@ -1,0 +1,5 @@
+{
+  "kdf": "PBKDF2-SHA256",
+  "iter": 250000,
+  "salt_b64": "Y/BE/FS64pFe9Rs1ptJqjw=="
+}
